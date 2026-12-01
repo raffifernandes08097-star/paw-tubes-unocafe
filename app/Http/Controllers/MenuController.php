@@ -202,4 +202,50 @@ class MenuController extends Controller
             ->route('menus.index')
             ->with('success', 'Menu "' . $menuName . '" berhasil dihapus.');
     }
+
+public function toggleAvailability(Request $request, Menu $menu): RedirectResponse
+    {
+        $validated = $request->validate([
+            'daily_quota' => ['nullable', 'integer', 'min:0'],
+            'is_available' => ['nullable', 'boolean'],
+        ], [
+            'daily_quota.integer' => 'Kuota harian harus berupa bilangan bulat.',
+            'daily_quota.min' => 'Kuota harian tidak boleh kurang dari 0.',
+        ]);
+
+        if ($request->filled('daily_quota')) {
+            $newQuota = (int) $validated['daily_quota'];
+            $isAvailable = $request->has('is_available')
+                ? $request->boolean('is_available')
+                : ($newQuota > 0);
+
+            if ($newQuota === 0) {
+                $isAvailable = false;
+            }
+
+            $menu->update([
+                'daily_quota' => $newQuota,
+                'is_available' => $isAvailable,
+            ]);
+
+            return back()->with(
+                'success',
+                'Kuota harian "' . $menu->name . '" diperbarui menjadi ' . $newQuota . ' porsi (' . ($isAvailable ? 'Tersedia' : 'Habis') . ').'
+            );
+        }
+
+        $nextStatus = ! $menu->is_available;
+        if ($nextStatus && $menu->daily_quota <= 0) {
+            return back()->with('error', 'Tidak dapat mengaktifkan menu "' . $menu->name . '" karena kuota harian masih 0 porsi. Silakan isi kuota harian terlebih dahulu.');
+        }
+
+        $menu->update([
+            'is_available' => $nextStatus,
+        ]);
+
+        return back()->with(
+            'success',
+            'Status menu "' . $menu->name . '" diubah menjadi ' . ($nextStatus ? 'Tersedia' : 'Habis') . '.'
+        );
+    }
 }
