@@ -93,4 +93,26 @@ class IngredientController extends Controller
             ->route('ingredients.index')
             ->with('success', 'Bahan baku "' . $name . '" berhasil dihapus.');
     }
+
+public function updateStock(Request $request, Ingredient $ingredient): RedirectResponse
+    {
+        $validated = $request->validate([
+            'stock' => ['required', 'numeric', 'min:0'],
+        ], [
+            'stock.required' => 'Jumlah stok terbaru wajib diisi.',
+            'stock.numeric' => 'Jumlah stok harus berupa angka.',
+            'stock.min' => 'Jumlah stok tidak boleh kurang dari 0.',
+        ]);
+
+        $ingredient->update([
+            'stock' => $validated['stock'],
+        ]);
+
+        $statusText = $ingredient->isLowStock() ? 'PERINGATAN: Stok Menipis!' : 'Stok Aman';
+
+        return back()->with(
+            'success',
+            'Stok "' . $ingredient->name . '" diperbarui menjadi ' . rtrim(rtrim(number_format((float) $ingredient->stock, 2, '.', ''), '0'), '.') . ' ' . $ingredient->unit . ' (' . $statusText . ').'
+        );
+    }
 }
