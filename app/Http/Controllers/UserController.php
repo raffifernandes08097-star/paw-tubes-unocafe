@@ -108,4 +108,32 @@ class UserController extends Controller
             ->route('users.index')
             ->with('success', 'Akun pengguna berhasil dihapus.');
     }
+
+    public function apiIndex(): JsonResponse
+    {
+        $users = User::with('branch:id,name')->latest()->get();
+
+        return response()->json([
+            'status' => 'success',
+            'total' => $users->count(),
+            'data' => $users,
+        ], 200);
+    }
+
+    public function apiShow($id): JsonResponse
+    {
+        $user = User::with('branch:id,name')->find($id);
+
+        if (! $user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data pengguna tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $user,
+        ], 200);
+    }
 }
