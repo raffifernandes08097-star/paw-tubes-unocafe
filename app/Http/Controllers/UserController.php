@@ -53,4 +53,59 @@ class UserController extends Controller
             ->route('users.index')
             ->with('success', 'Akun pengguna baru berhasil ditambahkan.');
     }
+
+    public function edit(User $user): View
+    {
+        $branches = Branch::orderBy('name')->get();
+
+        return view('users.edit', compact('user', 'branches'));
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'branch_id' => ['required', 'exists:branches,id'],
+            'name' => ['required', 'string', 'max:100'],
+            'email' => [
+                'required',
+                'email',
+                'max:150',
+                Rule::unique('users', 'email')->ignore($user->id),
+            ],
+            'password' => ['nullable', 'string', 'min:6'],
+            'role' => ['required', Rule::in(['owner', 'staff'])],
+        ], [
+            'branch_id.required' => 'Cabang wajib dipilih.',
+            'name.required' => 'Nama pengguna wajib diisi.',
+            'email.required' => 'Email wajib diisi.',
+            'email.unique' => 'Email sudah digunakan oleh akun lain.',
+            'password.min' => 'Kata sandi baru minimal 6 karakter.',
+            'role.required' => 'Peran pengguna wajib dipilih.',
+        ]);
+
+        if (! empty($validated['password'])) {
+            $validated['password'] = Hash::make($validated['password']);
+        } else {
+            unset($validated['password']);
+        }
+
+        $user->update($validated);
+
+        return redirect()
+            ->route('users.index')
+            ->with('success', 'Data pengguna berhasil diperbarui.');
+    }
+
+    public function destroy(User $user): RedirectResponse
+    {
+        if (auth()->id() === $user->id) {
+            return back()->with('error', 'Anda tidak dapat menghapus akun yang sedang digunakan login.');
+        }
+
+        $user->delete();
+
+        return redirect()
+            ->route('users.index')
+            ->with('success', 'Akun pengguna berhasil dihapus.');
+    }
 }
