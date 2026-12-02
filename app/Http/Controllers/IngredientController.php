@@ -115,4 +115,32 @@ public function updateStock(Request $request, Ingredient $ingredient): RedirectR
             'Stok "' . $ingredient->name . '" diperbarui menjadi ' . rtrim(rtrim(number_format((float) $ingredient->stock, 2, '.', ''), '0'), '.') . ' ' . $ingredient->unit . ' (' . $statusText . ').'
         );
     }
+
+public function apiIndex(): JsonResponse
+    {
+        $data = Ingredient::orderBy('name')->get();
+
+        return response()->json([
+            'status' => 'success',
+            'total' => $data->count(),
+            'data' => $data,
+        ], 200);
+    }
+
+    public function apiShow($id): JsonResponse
+    {
+        $item = Ingredient::find($id);
+
+        if (! $item) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data bahan baku tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $item,
+        ], 200);
+    }
 }
