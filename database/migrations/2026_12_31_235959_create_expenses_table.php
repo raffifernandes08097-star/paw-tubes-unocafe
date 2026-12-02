@@ -12,8 +12,13 @@ return new class extends Migration
             $table->id();
             $table->foreignId('branch_id')->constrained();
             $table->foreignId('user_id')->constrained();
-            $table->foreignId('ingredient_id')->nullable()->constrained();
-            $table->string('title');
+            $table->unsignedBigInteger('ingredient_id')->nullable()->index();
+            if (Schema::hasTable('ingredients')) {
+                $table->foreign('ingredient_id')
+                    ->references('id')
+                    ->on('ingredients')
+                    ->nullOnDelete();
+            $table->string('title');    
             $table->decimal('amount', 12, 2);
             $table->decimal('restock_qty', 12, 3)->nullable();
             $table->date('expense_date');
