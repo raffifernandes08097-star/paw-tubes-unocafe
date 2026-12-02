@@ -2,8 +2,11 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\UserController;
 
 // ==================== API SLOT ANGGOTA 1 (USERS) ====================
+Route::get('/users', [UserController::class, 'apiIndex']);
+Route::get('/users/{id}', [UserController::class, 'apiShow']);
 
 // ==================== API SLOT ANGGOTA 2 (CATEGORIES & CATALOG) =====
 
