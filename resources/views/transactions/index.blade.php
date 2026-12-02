@@ -25,12 +25,6 @@
         </a>
     </div>
 
-    @if (session('success'))
-        <div class="mb-4 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">{{ session('success') }}</div>
-    @endif
-    @if (session('error'))
-        <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ session('error') }}</div>
-    @endif
     @if ($errors->any())
         <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             <ul class="list-inside list-disc">
@@ -137,15 +131,27 @@
                         </td>
                         <td class="whitespace-nowrap px-4 py-3 text-right">
                             @if (isset($nextButton[$trx->status]))
-                                <form method="POST" action="{{ route('transactions.status', $trx) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input type="hidden" name="status" value="{{ $nextButton[$trx->status]['status'] }}">
-                                    <button type="submit"
-                                            class="rounded-lg px-3 py-1.5 text-xs font-semibold text-white {{ $nextButton[$trx->status]['class'] }}">
-                                        {{ $nextButton[$trx->status]['label'] }}
-                                    </button>
-                                </form>
+                                <div class="flex flex-col items-end gap-1.5">
+                                    <form method="POST" action="{{ route('transactions.status', $trx) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="status" value="{{ $nextButton[$trx->status]['status'] }}">
+                                        <button type="submit"
+                                                class="rounded-lg px-3 py-1.5 text-xs font-semibold text-white {{ $nextButton[$trx->status]['class'] }}">
+                                            {{ $nextButton[$trx->status]['label'] }}
+                                        </button>
+                                    </form>
+
+                                    <div class="flex items-center gap-3 text-xs">
+                                        <a href="{{ route('transactions.edit', $trx) }}" class="font-medium text-amber-700 hover:underline">Edit</a>
+                                        <form method="POST" action="{{ route('transactions.destroy', $trx) }}"
+                                              onsubmit="return confirm('Hapus transaksi {{ $trx->invoice_code }}? Kuota menu akan dikembalikan.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="font-medium text-red-600 hover:underline">Hapus</button>
+                                        </form>
+                                    </div>
+                                </div>
                             @else
                                 <span class="text-xs text-gray-400">—</span>
                             @endif
