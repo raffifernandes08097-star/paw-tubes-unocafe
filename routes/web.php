@@ -30,6 +30,10 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
+
+Route::middleware(['auth', 'role:owner'])->group(function () {
+    Route::resource('users', UserController::class)->except(['show']);
+});
 // ==================== SLOT ANGGOTA 2: GRECIA (KATALOG & KATEGORI) ============
 
 // ==================== SLOT ANGGOTA 3: RAOUL (MENU & BAHAN BAKU) =============
