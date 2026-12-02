@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Menu;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -247,5 +248,37 @@ public function toggleAvailability(Request $request, Menu $menu): RedirectRespon
             'success',
             'Status menu "' . $menu->name . '" diubah menjadi ' . ($nextStatus ? 'Tersedia' : 'Habis') . '.'
         );
+    }
+
+public function apiIndex(): JsonResponse
+    {
+        $data = Schema::hasTable('categories')
+            ? Menu::with('category')->latest()->get()
+            : Menu::latest()->get();
+
+        return response()->json([
+            'status' => 'success',
+            'total' => $data->count(),
+            'data' => $data,
+        ], 200);
+    }
+
+    public function apiShow($id): JsonResponse
+    {
+        $item = Schema::hasTable('categories')
+            ? Menu::with('category')->find($id)
+            : Menu::find($id);
+
+        if (! $item) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data menu tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $item,
+        ], 200);
     }
 }
