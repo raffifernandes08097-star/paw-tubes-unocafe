@@ -18,6 +18,7 @@ return new class extends Migration
                     ->references('id')
                     ->on('ingredients')
                     ->nullOnDelete();
+            }
             $table->string('title');    
             $table->decimal('amount', 12, 2);
             $table->decimal('restock_qty', 12, 3)->nullable();
