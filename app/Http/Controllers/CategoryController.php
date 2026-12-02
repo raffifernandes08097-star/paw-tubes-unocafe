@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -81,5 +82,33 @@ class CategoryController extends Controller
         return redirect()
             ->route('categories.index')
             ->with('success', 'Kategori menu berhasil dihapus.');
+    }
+
+    public function apiIndex(): JsonResponse
+    {
+        $categories = Category::withCount('menus')->latest()->get();
+
+        return response()->json([
+            'status' => 'success',
+            'total' => $categories->count(),
+            'data' => $categories,
+        ], 200);
+    }
+
+    public function apiShow($id): JsonResponse
+    {
+        $category = Category::withCount('menus')->find($id);
+
+        if (! $category) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data kategori tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $category,
+        ], 200);
     }
 }
