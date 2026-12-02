@@ -240,12 +240,7 @@ class TransactionController extends Controller
      * ----------------------------------------------------------------- */
     public function updateStatus(Request $request, Transaction $transaction): RedirectResponse
     {
-        $user = $request->user();
-
-        // Staf hanya boleh mengubah pesanan di cabangnya sendiri.
-        if ($user->role === 'staff' && $user->branch_id && $transaction->branch_id !== $user->branch_id) {
-            abort(403, 'Anda tidak berhak mengubah pesanan cabang lain.');
-        }
+        $this->authorizeBranch($request, $transaction);
 
         $request->validate([
             'status' => ['required', Rule::in([Transaction::STATUS_DIBUAT, Transaction::STATUS_SELESAI])],
@@ -277,8 +272,149 @@ class TransactionController extends Controller
     }
 
     /* ------------------------------------------------------------------
+     | Form edit transaksi (nama pelanggan & data pembayaran)
+     * ----------------------------------------------------------------- */
+    public function edit(Request $request, Transaction $transaction): View|RedirectResponse
+    {
+        $this->authorizeBranch($request, $transaction);
+
+        if ($transaction->status === Transaction::STATUS_SELESAI) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Transaksi {$transaction->invoice_code} sudah selesai dan tidak dapat diedit.");
+        }
+
+        $transaction->load('details.menu');
+
+        return view('transactions.edit', compact('transaction'));
+    }
+
+    /* ------------------------------------------------------------------
+     | Simpan perubahan transaksi
+     |  - Nama pelanggan: selalu bisa diubah (selama belum Selesai)
+     |  - Metode bayar : hanya saat status Menunggu Pembayaran
+     |  - Uang diterima: hanya untuk pembayaran cash
+     | Item pesanan tidak diubah di sini (menyangkut kuota); gunakan Hapus lalu buat ulang.
+     * ----------------------------------------------------------------- */
+    public function update(Request $request, Transaction $transaction): RedirectResponse
+    {
+        $this->authorizeBranch($request, $transaction);
+
+        if ($transaction->status === Transaction::STATUS_SELESAI) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Transaksi {$transaction->invoice_code} sudah selesai dan tidak dapat diedit.");
+        }
+
+        $canEditMethod = $transaction->status === Transaction::STATUS_MENUNGGU;
+        $method = $canEditMethod
+            ? $request->input('payment_method', $transaction->payment_method)
+            : $transaction->payment_method;
+
+        $rules = [
+            'customer_name' => ['nullable', 'string', 'max:100'],
+        ];
+
+        if ($canEditMethod) {
+            $rules['payment_method'] = ['required', Rule::in([Transaction::METHOD_CASH, Transaction::METHOD_TRANSFER])];
+        }
+
+        if ($method === Transaction::METHOD_CASH) {
+            $rules['paid_amount'] = ['required', 'numeric', 'min:0', 'max:999999999'];
+        }
+
+        $data = $request->validate($rules, [
+            'customer_name.max'       => 'Nama pelanggan maksimal 100 karakter.',
+            'payment_method.required' => 'Metode pembayaran wajib dipilih.',
+            'payment_method.in'       => 'Metode pembayaran tidak valid.',
+            'paid_amount.required'    => 'Nominal uang tunai wajib diisi untuk pembayaran cash.',
+            'paid_amount.numeric'     => 'Nominal uang tunai harus berupa angka.',
+            'paid_amount.min'         => 'Nominal uang tunai tidak boleh negatif.',
+        ]);
+
+        $transaction->customer_name = $data['customer_name'] ?? null;
+
+        if ($canEditMethod) {
+            $transaction->payment_method = $data['payment_method'];
+        }
+
+        if ($method === Transaction::METHOD_CASH) {
+            $total = (float) $transaction->total_amount;
+            $paid  = (float) $data['paid_amount'];
+
+            if ($paid < $total) {
+                $kurang = number_format($total - $paid, 0, ',', '.');
+                throw ValidationException::withMessages([
+                    'paid_amount' => "Uang tunai kurang Rp {$kurang} dari total tagihan.",
+                ]);
+            }
+
+            $transaction->paid_amount   = $paid;
+            $transaction->change_amount = $paid - $total;
+
+            // Pembayaran berpindah dari transfer (belum dibayar) ke cash (lunas) -> langsung diproses.
+            if ($transaction->status === Transaction::STATUS_MENUNGGU) {
+                $transaction->status = Transaction::STATUS_DIBUAT;
+            }
+        }
+
+        $transaction->save();
+
+        return redirect()->route('transactions.index')
+            ->with('success', "Transaksi {$transaction->invoice_code} berhasil diperbarui.");
+    }
+
+    /* ------------------------------------------------------------------
+     | Hapus (batalkan) transaksi: kuota menu dikembalikan
+     * ----------------------------------------------------------------- */
+    public function destroy(Request $request, Transaction $transaction): RedirectResponse
+    {
+        $this->authorizeBranch($request, $transaction);
+
+        if ($transaction->status === Transaction::STATUS_SELESAI) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Transaksi {$transaction->invoice_code} sudah selesai dan tidak dapat dihapus.");
+        }
+
+        $kode = $transaction->invoice_code;
+
+        DB::transaction(function () use ($transaction) {
+            $details = $transaction->details()->get();
+
+            $menus = Menu::whereIn('id', $details->pluck('menu_id'))
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            // Kembalikan porsi yang tadinya dipotong saat transaksi dibuat.
+            foreach ($details as $detail) {
+                if ($menu = $menus->get($detail->menu_id)) {
+                    $menu->daily_quota  = max(0, (int) $menu->daily_quota) + $detail->quantity;
+                    $menu->is_available = true;
+                    $menu->save();
+                }
+            }
+
+            $transaction->details()->delete();
+            $transaction->delete();
+        });
+
+        return redirect()->route('transactions.index')
+            ->with('success', "Transaksi {$kode} dihapus dan kuota menu dikembalikan.");
+    }
+
+    /* ------------------------------------------------------------------
      | Helper
      * ----------------------------------------------------------------- */
+
+    /** Staf hanya boleh mengakses transaksi cabangnya sendiri; owner bebas. */
+    private function authorizeBranch(Request $request, Transaction $transaction): void
+    {
+        $user = $request->user();
+
+        if ($user->role === 'staff' && $user->branch_id
+            && (int) $transaction->branch_id !== (int) $user->branch_id) {
+            abort(403, 'Anda tidak berhak mengakses transaksi cabang lain.');
+        }
+    }
 
     /** Sisa porsi yang bisa dijual (0 jika menu ditandai tidak tersedia). */
     private function availableStock(Menu $menu): int
