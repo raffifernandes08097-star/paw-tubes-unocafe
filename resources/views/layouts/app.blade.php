@@ -87,6 +87,10 @@
 @php
     $bare = $__env->hasSection('bare');
 
+    $homeUrl = Route::has('catalog.index')
+        ? route('catalog.index')
+        : (auth()->check() && Route::has('users.index') ? route('users.index') : url('/'));
+
     $icons = [
         'home'    => '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>',
         'chart'   => '<path d="M12 3a9 9 0 1 0 9 9h-9V3Z"/><path d="M15.5 3.6A9 9 0 0 1 20.4 8.5H15.5V3.6Z"/>',
@@ -124,7 +128,7 @@
 @if(! $bare)
     {{-- Top bar (mobile) --}}
     <header class="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white px-4 py-3 lg:hidden print:hidden">
-        <a href="{{ route('catalog.index') }}" class="flex items-center gap-2.5">
+        <a href="{{ $homeUrl }}" class="flex items-center gap-2.5">
             <svg width="36" height="22" viewBox="0 0 48 28" fill="none" stroke-linecap="round" aria-hidden="true">
                 <path d="M7 22 15 5" stroke="#F76B0A" stroke-width="7"/>
                 <path d="M19 22 27 5" stroke="#F76B0A" stroke-width="7"/>
@@ -150,7 +154,7 @@
 
     {{-- Sidebar (desktop) / bottom bar (mobile) --}}
     <aside class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white print:hidden lg:inset-y-0 lg:right-auto lg:flex lg:w-[84px] lg:flex-col lg:border-r lg:border-t-0">
-        <a href="{{ route('catalog.index') }}" class="hidden h-20 items-center justify-center border-b border-line lg:flex" aria-label="Uno Cafe">
+        <a href="{{ $homeUrl }}" class="hidden h-20 items-center justify-center border-b border-line lg:flex" aria-label="Uno Cafe">
             <svg width="44" height="26" viewBox="0 0 48 28" fill="none" stroke-linecap="round" aria-hidden="true">
                 <path d="M7 22 15 5" stroke="#F76B0A" stroke-width="7"/>
                 <path d="M19 22 27 5" stroke="#F76B0A" stroke-width="7"/>
