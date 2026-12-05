@@ -1,70 +1,79 @@
 @extends('layouts.app')
 
-@section('title', 'Manajemen Akun Pengguna')
+@section('title', 'Manajemen Pengguna — Uno Cafe POS')
 
 @section('content')
-<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-    <div>
-        <h1 class="text-2xl font-bold text-stone-900">Manajemen Akun Pengguna</h1>
-        <p class="text-sm text-stone-500">Kelola akun Pemilik (Owner) dan Staf Kasir gerai Uno Cafe.</p>
+<div class="space-y-5">
+    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+            <h1 class="page-title">Manajemen Pengguna</h1>
+            <p class="page-sub">Kelola akun Owner, Kasir Staf, dan penempatan cabang gerai</p>
+        </div>
+        <a href="{{ route('users.create') }}" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Tambah Pengguna
+        </a>
     </div>
-    <a href="{{ route('users.create') }}"
-       class="inline-flex items-center justify-center bg-amber-800 hover:bg-amber-700 text-white font-medium px-4 py-2 rounded-lg text-sm transition">
-        + Tambah Pengguna
-    </a>
-</div>
 
-<div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-x-auto">
-    <table class="w-full text-sm text-left">
-        <thead class="bg-stone-100 text-stone-700 border-b border-stone-200">
-            <tr>
-                <th class="px-4 py-3 w-12">No</th>
-                <th class="px-4 py-3">Nama Lengkap</th>
-                <th class="px-4 py-3">Email</th>
-                <th class="px-4 py-3">Cabang</th>
-                <th class="px-4 py-3 text-center">Peran</th>
-                <th class="px-4 py-3 text-right">Aksi</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-stone-200">
-            @forelse($users as $index => $user)
-                <tr class="hover:bg-stone-50">
-                    <td class="px-4 py-3 text-stone-500">{{ $index + 1 }}</td>
-                    <td class="px-4 py-3 font-semibold text-stone-900">{{ $user->name }}</td>
-                    <td class="px-4 py-3 text-stone-600">{{ $user->email }}</td>
-                    <td class="px-4 py-3 text-stone-600">{{ $user->branch->name ?? '-' }}</td>
-                    <td class="px-4 py-3 text-center">
-                        <span class="inline-block text-xs font-bold uppercase px-2.5 py-0.5 rounded-full
-                            {{ $user->role === 'owner' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900' }}">
-                            {{ $user->role }}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                        <a href="{{ route('users.edit', $user) }}"
-                           class="inline-block bg-stone-200 hover:bg-stone-300 text-stone-800 px-3 py-1 rounded text-xs font-medium">
-                            Edit
-                        </a>
-                        @if(auth()->id() !== $user->id)
-                            <form action="{{ route('users.destroy', $user) }}" method="POST" class="inline"
-                                  onsubmit="return confirm('Yakin ingin menghapus akun {{ $user->name }}?')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit"
-                                        class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1 rounded text-xs font-medium">
-                                    Hapus
-                                </button>
-                            </form>
-                        @endif
-                    </td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-stone-500">
-                        Belum ada data pengguna terdaftar.
-                    </td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
+    <form method="GET" action="{{ route('users.index') }}" class="toolbar">
+        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama atau email..." class="field flex-1">
+        <select name="role" class="field sm:w-48">
+            <option value="">Semua Peran</option>
+            <option value="owner" {{ request('role') === 'owner' ? 'selected' : '' }}>Owner</option>
+            <option value="staff" {{ request('role') === 'staff' ? 'selected' : '' }}>Staff</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Cari</button>
+    </form>
+
+    <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Nama</th>
+                        <th>Email</th>
+                        <th>Peran</th>
+                        <th>Cabang</th>
+                        <th class="text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($users as $user)
+                        <tr>
+                            <td>
+                                <div class="flex items-center gap-3">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-black text-brand-600">
+                                        {{ strtoupper(mb_substr($user->name, 0, 1)) }}
+                                    </span>
+                                    <span class="font-bold text-ink">{{ $user->name }}</span>
+                                </div>
+                            </td>
+                            <td class="text-muted">{{ $user->email }}</td>
+                            <td>
+                                <span class="badge {{ $user->isOwner() ? 'badge-brand' : 'badge-neutral' }}">{{ strtoupper($user->role) }}</span>
+                            </td>
+                            <td class="text-muted">{{ $user->branch->name ?? 'Semua Cabang' }}</td>
+                            <td class="whitespace-nowrap text-right">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <a href="{{ route('users.edit', $user) }}" class="act act-edit">Edit</a>
+                                    @if(auth()->id() !== $user->id)
+                                        <form method="POST" action="{{ route('users.destroy', $user) }}" class="inline"
+                                              onsubmit="return confirm('Hapus pengguna {{ $user->name }}?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="act act-danger">Hapus</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @if($users->hasPages())
+            <div class="border-t border-line px-5 py-3">{{ $users->links() }}</div>
+        @endif
+    </div>
 </div>
 @endsection
