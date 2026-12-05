@@ -41,9 +41,11 @@
                         <input type="checkbox" name="remember" class="h-4 w-4 rounded border-line accent-brand-500">
                         <span>Ingat sesi saya</span>
                     </label>
-                    <a href="{{ route('catalog.index') }}" class="font-bold text-brand-600 hover:underline">
-                        Lihat katalog
-                    </a>
+                    @if(Route::has('catalog.index'))
+                        <a href="{{ route('catalog.index') }}" class="font-bold text-brand-600 hover:underline">
+                            Lihat katalog
+                        </a>
+                    @endif
                 </div>
 
                 <button type="submit" class="btn btn-primary w-full !py-3">
