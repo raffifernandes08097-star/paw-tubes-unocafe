@@ -1,9 +1,19 @@
 <?php
 
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CategoryController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 
+<<<<<<< HEAD
+// ==================== SLOT ANGGOTA 2: KATALOG & KATEGORI ====================
+Route::get('/', [CatalogController::class, 'index'])->name('catalog.index');
+
+Route::middleware(['auth', 'role:owner'])->group(function () {
+    Route::resource('categories', CategoryController::class)->except(['show']);
+}); 
+=======
 // ==================== SLOT ANGGOTA 1: RAFFI (AUTH & USERS) ====================
 // ==================== SLOT ANGGOTA 1: RAFFI (AUTH & USERS) ====================
 Route::get('/', function () {
@@ -41,3 +51,4 @@ Route::middleware(['auth', 'role:owner'])->group(function () {
 // ==================== SLOT ANGGOTA 4: DIVIA (KASIR POS) =====================
 
 // ==================== SLOT ANGGOTA 5: DAVI (KEUANGAN & LAPORAN) =============
+>>>>>>> main
