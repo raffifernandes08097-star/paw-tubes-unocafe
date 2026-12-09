@@ -1,49 +1,42 @@
 @extends('layouts.app')
 
-@section('title', 'Edit Bahan Baku - Uno Cafe')
+@section('title', 'Edit Bahan Baku — Uno Cafe POS')
 
 @section('content')
-<div class="max-w-xl mx-auto bg-white p-6 rounded-xl shadow-sm border border-stone-200">
-    <h1 class="text-xl font-bold mb-4">Edit Bahan Baku: {{ $ingredient->name }}</h1>
+<div class="mx-auto max-w-xl space-y-5">
+    <div>
+        <a href="{{ route('ingredients.index') }}" class="text-sm font-bold text-muted hover:text-brand-600">&larr; Kembali ke stok bahan baku</a>
+        <h1 class="page-title mt-2">Edit Bahan Baku: {{ $ingredient->name }}</h1>
+    </div>
 
-    @if ($errors->any())
-        <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-            <ul class="list-disc list-inside">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <form action="{{ route('ingredients.update', $ingredient) }}" method="POST" class="space-y-4">
+    <form method="POST" action="{{ route('ingredients.update', $ingredient) }}" class="card space-y-5 p-6 sm:p-8">
         @csrf
         @method('PUT')
-
         <div>
-            <label class="block text-sm font-medium mb-1">Nama Bahan Baku</label>
-            <input type="text" name="name" value="{{ old('name', $ingredient->name) }}" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
+            <label class="field-label">Nama Bahan Baku</label>
+            <input type="text" name="name" value="{{ old('name', $ingredient->name) }}" required class="field">
+            @error('name') <p class="field-error">{{ $message }}</p> @enderror
         </div>
-
         <div>
-            <label class="block text-sm font-medium mb-1">Satuan</label>
-            <input type="text" name="unit" value="{{ old('unit', $ingredient->unit) }}" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
+            <label class="field-label">Satuan Ukur</label>
+            <input type="text" name="unit" value="{{ old('unit', $ingredient->unit) }}" required class="field">
+            @error('unit') <p class="field-error">{{ $message }}</p> @enderror
         </div>
-
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-                <label class="block text-sm font-medium mb-1">Stok Saat Ini</label>
-                <input type="number" name="stock" value="{{ old('stock', (float) $ingredient->stock) }}" min="0" step="0.01" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
+                <label class="field-label">Stok Saat Ini</label>
+                <input type="number" name="stock" step="0.01" min="0" value="{{ old('stock', (float) $ingredient->stock) }}" required class="field">
+                @error('stock') <p class="field-error">{{ $message }}</p> @enderror
             </div>
             <div>
-                <label class="block text-sm font-medium mb-1">Batas Minimum Stok</label>
-                <input type="number" name="minimum_stock" value="{{ old('minimum_stock', (float) $ingredient->minimum_stock) }}" min="0" step="0.01" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
+                <label class="field-label">Batas Stok Minimum</label>
+                <input type="number" name="minimum_stock" step="0.01" min="0" value="{{ old('minimum_stock', (float) $ingredient->minimum_stock) }}" required class="field">
+                @error('minimum_stock') <p class="field-error">{{ $message }}</p> @enderror
             </div>
         </div>
-
-        <div class="flex justify-end gap-2 pt-2">
-            <a href="{{ route('ingredients.index') }}" class="px-4 py-2 text-sm border border-stone-300 rounded-lg">Batal</a>
-            <button type="submit" class="px-4 py-2 text-sm bg-amber-800 text-white rounded-lg hover:bg-amber-900">Perbarui Bahan</button>
+        <div class="flex items-center justify-end gap-3 border-t border-dashed border-line pt-5">
+            <a href="{{ route('ingredients.index') }}" class="btn btn-ghost">Batal</a>
+            <button type="submit" class="btn btn-primary">Perbarui Bahan Baku</button>
         </div>
     </form>
 </div>

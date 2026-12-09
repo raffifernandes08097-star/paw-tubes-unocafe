@@ -1,67 +1,62 @@
 @extends('layouts.app')
 
-@section('title', 'Edit Menu - Uno Cafe')
+@section('title', 'Edit Menu — Uno Cafe POS')
 
 @section('content')
-<div class="max-w-xl mx-auto bg-white p-6 rounded-xl shadow-sm border border-stone-200">
-    <h1 class="text-xl font-bold mb-4">Edit Menu: {{ $menu->name }}</h1>
+<div class="mx-auto max-w-xl space-y-5">
+    <div>
+        <a href="{{ route('menus.index') }}" class="text-sm font-bold text-muted hover:text-brand-600">&larr; Kembali ke daftar menu</a>
+        <h1 class="page-title mt-2">Edit Menu: {{ $menu->name }}</h1>
+    </div>
 
-    @if ($errors->any())
-        <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-            <ul class="list-disc list-inside">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <form action="{{ route('menus.update', $menu) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+    <form method="POST" action="{{ route('menus.update', $menu) }}" class="card space-y-5 p-6 sm:p-8">
         @csrf
         @method('PUT')
 
         <div>
-            <label class="block text-sm font-medium mb-1">Nama Menu</label>
-            <input type="text" name="name" value="{{ old('name', $menu->name) }}" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
+            <label class="field-label">Kategori Menu</label>
+            <select name="category_id" required class="field">
+                @foreach($categories as $category)
+                    <option value="{{ $category->id }}" {{ (string) old('category_id', $menu->category_id) === (string) $category->id ? 'selected' : '' }}>
+                        {{ $category->name }}
+                    </option>
+                @endforeach
+            </select>
+            @error('category_id') <p class="field-error">{{ $message }}</p> @enderror
         </div>
 
         <div>
-            <label class="block text-sm font-medium mb-1">Kategori</label>
-            @if ($categories->isNotEmpty())
-                <select name="category_id" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
-                    @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" @selected(old('category_id', $menu->category_id) == $category->id)>{{ $category->name }}</option>
-                    @endforeach
-                </select>
-            @else
-                <input type="number" name="category_id" value="{{ old('category_id', $menu->category_id) }}" min="1" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
-            @endif
-        </div>
-
-        <div class="grid grid-cols-2 gap-4">
-            <div>
-                <label class="block text-sm font-medium mb-1">Harga (Rp)</label>
-                <input type="number" name="price" value="{{ old('price', $menu->price) }}" min="0" step="100" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
-            </div>
-            <div>
-                <label class="block text-sm font-medium mb-1">Kuota Harian</label>
-                <input type="number" name="daily_quota" value="{{ old('daily_quota', $menu->daily_quota) }}" min="0" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm">
-            </div>
+            <label class="field-label">Nama Menu</label>
+            <input type="text" name="name" value="{{ old('name', $menu->name) }}" required class="field">
+            @error('name') <p class="field-error">{{ $message }}</p> @enderror
         </div>
 
         <div>
-            <label class="block text-sm font-medium mb-1">Ganti Foto Menu (Opsional)</label>
-            <input type="file" name="image" accept="image/*" class="w-full text-sm">
+            <label class="field-label">Harga Jual (Rp)</label>
+            <input type="number" name="price" value="{{ old('price', (int) $menu->price) }}" required min="0" step="500" class="field">
+            @error('price') <p class="field-error">{{ $message }}</p> @enderror
         </div>
 
-        <div class="flex items-center gap-2">
-            <input type="checkbox" id="is_available" name="is_available" value="1" @checked(old('is_available', $menu->is_available)) class="rounded border-stone-300">
-            <label for="is_available" class="text-sm">Tersedia untuk dijual hari ini</label>
+        <div>
+            <label class="field-label">URL Gambar Produk</label>
+            <input type="url" name="image_url" value="{{ old('image_url', $menu->image_url) }}" class="field">
+            @error('image_url') <p class="field-error">{{ $message }}</p> @enderror
         </div>
 
-        <div class="flex justify-end gap-2 pt-2">
-            <a href="{{ route('menus.index') }}" class="px-4 py-2 text-sm border border-stone-300 rounded-lg">Batal</a>
-            <button type="submit" class="px-4 py-2 text-sm bg-amber-800 text-white rounded-lg hover:bg-amber-900">Perbarui Menu</button>
+        <div>
+            <label class="field-label">Deskripsi Singkat</label>
+            <textarea name="description" rows="2" class="field">{{ old('description', $menu->description) }}</textarea>
+            @error('description') <p class="field-error">{{ $message }}</p> @enderror
+        </div>
+
+        <label class="inline-flex cursor-pointer items-center gap-2.5 text-sm font-bold text-ink">
+            <input type="checkbox" name="is_available" value="1" {{ old('is_available', $menu->is_available) ? 'checked' : '' }} class="h-4 w-4 rounded border-line accent-brand-500">
+            <span>Menu tersedia</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-3 border-t border-dashed border-line pt-5">
+            <a href="{{ route('menus.index') }}" class="btn btn-ghost">Batal</a>
+            <button type="submit" class="btn btn-primary">Perbarui Menu</button>
         </div>
     </form>
 </div>
