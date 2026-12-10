@@ -32,7 +32,6 @@ Route::middleware(['auth', 'role:owner'])->group(function () {
 // ==================== SLOT ANGGOTA 3: RAOUL (MENU & BAHAN BAKU) =============
 Route::middleware(['auth', 'role:owner'])->group(function () {
     Route::prefix('menus')->name('menus.')->group(function () {
-        Route::get('/', [MenuController::class, 'index'])->name('index');
         Route::get('/create', [MenuController::class, 'create'])->name('create');
         Route::post('/', [MenuController::class, 'store'])->name('store');
         Route::get('/{menu}/edit', [MenuController::class, 'edit'])->name('edit');
@@ -41,7 +40,6 @@ Route::middleware(['auth', 'role:owner'])->group(function () {
     });
 
     Route::prefix('ingredients')->name('ingredients.')->group(function () {
-        Route::get('/', [IngredientController::class, 'index'])->name('index');
         Route::get('/create', [IngredientController::class, 'create'])->name('create');
         Route::post('/', [IngredientController::class, 'store'])->name('store');
         Route::get('/{ingredient}/edit', [IngredientController::class, 'edit'])->name('edit');
@@ -50,10 +48,17 @@ Route::middleware(['auth', 'role:owner'])->group(function () {
     });
 });
 
-// Akses Staf & Owner untuk update ketersediaan harian menu dan stok bahan baku
+// Akses Owner & Staf: Lihat daftar + Update ketersediaan harian menu & stok fisik bahan baku
 Route::middleware('auth')->group(function () {
+    Route::get('/menus', [MenuController::class, 'index'])->name('menus.index');
+    Route::patch('/menus/{menu}/toggle', [MenuController::class, 'toggleAvailability'])
+        ->name('menus.toggle');
     Route::patch('/menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
         ->name('menus.toggle-availability');
+
+    Route::get('/ingredients', [IngredientController::class, 'index'])->name('ingredients.index');
+    Route::patch('/ingredients/{ingredient}/stock', [IngredientController::class, 'updateStock'])
+        ->name('ingredients.stock');
     Route::patch('/ingredients/{ingredient}/update-stock', [IngredientController::class, 'updateStock'])
         ->name('ingredients.update-stock');
 });

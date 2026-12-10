@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ingredient;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,23 +19,23 @@ class IngredientController extends Controller
             $query->where('name', 'like', "%{$search}%");
         }
 
-        if ($request->filled('status')) {
-            if ($request->input('status') === 'low') {
-                $query->whereColumn('stock', '<=', 'minimum_stock');
-            } elseif ($request->input('status') === 'safe') {
-                $query->whereColumn('stock', '>', 'minimum_stock');
-            }
+        if ($request->boolean('low_stock') || $request->input('status') === 'low') {
+            $query->whereColumn('stock', '<=', 'minimum_stock');
+        } elseif ($request->input('status') === 'safe') {
+            $query->whereColumn('stock', '>', 'minimum_stock');
         }
 
         $ingredients = $query->orderBy('name')->paginate(10)->withQueryString();
 
+        $lowStockCount = Ingredient::whereColumn('stock', '<=', 'minimum_stock')->count();
+
         $stats = [
             'total' => Ingredient::count(),
-            'low' => Ingredient::whereColumn('stock', '<=', 'minimum_stock')->count(),
+            'low' => $lowStockCount,
             'safe' => Ingredient::whereColumn('stock', '>', 'minimum_stock')->count(),
         ];
 
-        return view('ingredients.index', compact('ingredients', 'stats'));
+        return view('ingredients.index', compact('ingredients', 'lowStockCount', 'stats'));
     }
 
     public function create(): View
@@ -94,7 +95,7 @@ class IngredientController extends Controller
             ->with('success', 'Bahan baku "' . $name . '" berhasil dihapus.');
     }
 
-public function updateStock(Request $request, Ingredient $ingredient): RedirectResponse
+    public function updateStock(Request $request, Ingredient $ingredient): RedirectResponse
     {
         $validated = $request->validate([
             'stock' => ['required', 'numeric', 'min:0'],
@@ -116,7 +117,7 @@ public function updateStock(Request $request, Ingredient $ingredient): RedirectR
         );
     }
 
-public function apiIndex(): JsonResponse
+    public function apiIndex(): JsonResponse
     {
         $data = Ingredient::orderBy('name')->get();
 
