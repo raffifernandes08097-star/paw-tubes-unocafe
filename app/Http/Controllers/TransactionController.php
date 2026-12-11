@@ -152,6 +152,121 @@ class TransactionController extends Controller
         return redirect()->route('transactions.show', $transaction)->with('success', $pesan);
     }
 
+    /** Nota / detail transaksi. */
+    public function show(Transaction $transaction): View
+    {
+        $transaction->load(['user', 'branch', 'details.menu']);
+        $transaction->setRelation('items', $transaction->details);
+
+        return view('transactions.show', compact('transaction'));
+    }
+
+    public function edit(Transaction $transaction): View|RedirectResponse
+    {
+        if ($transaction->status === Transaction::STATUS_SELESAI) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Transaksi {$transaction->invoice_code} sudah selesai dan tidak dapat diedit.");
+        }
+
+        return view('transactions.edit', compact('transaction'));
+    }
+
+    /** Ubah status, catatan, pelanggan & pembayaran (item tidak diubah; hapus lalu buat ulang). */
+    public function update(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->status === Transaction::STATUS_SELESAI) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Transaksi {$transaction->invoice_code} sudah selesai dan tidak dapat diedit.");
+        }
+
+        $data = $request->validate([
+            'customer_name' => ['nullable', 'string', 'max:100'],
+            'payment_method' => ['required', Rule::in(Transaction::METHODS)],
+            'paid_amount' => ['required', 'numeric', 'min:0', 'max:999999999'],
+            'status' => ['required', Rule::in(array_keys(Transaction::STATUS_ORDER))],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'customer_name.max' => 'Nama pelanggan maksimal 100 karakter.',
+            'payment_method.required' => 'Metode pembayaran wajib dipilih.',
+            'payment_method.in' => 'Metode pembayaran tidak valid.',
+            'paid_amount.required' => 'Nominal bayar wajib diisi.',
+            'paid_amount.numeric' => 'Nominal bayar harus berupa angka.',
+            'status.required' => 'Status pesanan wajib dipilih.',
+            'status.in' => 'Status pesanan tidak valid.',
+            'notes.max' => 'Catatan maksimal 500 karakter.',
+        ]);
+
+        if (Transaction::STATUS_ORDER[$data['status']] < Transaction::STATUS_ORDER[$transaction->status]) {
+            throw ValidationException::withMessages([
+                'status' => 'Status hanya boleh maju: Menunggu Pembayaran → Sedang Dibuat → Selesai.',
+            ]);
+        }
+
+        $total = (float) $transaction->total_amount;
+        $paid = (float) $data['paid_amount'];
+
+        if ($data['payment_method'] === 'cash') {
+            if ($paid < $total) {
+                $kurang = number_format($total - $paid, 0, ',', '.');
+                throw ValidationException::withMessages([
+                    'paid_amount' => "Uang tunai kurang Rp {$kurang} dari total tagihan.",
+                ]);
+            }
+            $change = $paid - $total;
+        } else {
+            $paid = $total;
+            $change = 0;
+        }
+
+        $transaction->update([
+            'customer_name' => $data['customer_name'] ?? null,
+            'payment_method' => $data['payment_method'],
+            'paid_amount' => $paid,
+            'change_amount' => $change,
+            'status' => $data['status'],
+            'notes' => $data['notes'] ?? null,
+        ]);
+
+        return redirect()->route('transactions.index')
+            ->with('success', "Transaksi {$transaction->invoice_code} berhasil diperbarui.");
+    }
+
+    /** Batalkan transaksi: kuota menu dipulihkan. */
+    public function destroy(Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->status === Transaction::STATUS_SELESAI) {
+            return redirect()->route('transactions.index')
+                ->with('error', "Transaksi {$transaction->invoice_code} sudah selesai dan tidak dapat dibatalkan.");
+        }
+
+        $kode = $transaction->invoice_code;
+
+        DB::transaction(function () use ($transaction) {
+            $details = $transaction->details()->get();
+
+            $menus = Menu::whereIn('id', $details->pluck('menu_id'))
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($details as $detail) {
+                if ($menu = $menus->get($detail->menu_id)) {
+                    $quota = max(0, (int) $menu->daily_quota) + $detail->quantity;
+                    $menu->update([
+                        'daily_quota' => $quota,
+                        'is_available' => $quota > 0,
+                    ]);
+                }
+            }
+
+            $transaction->details()->delete();
+            $transaction->delete();
+        });
+
+        return redirect()->route('transactions.index')
+            ->with('success', "Transaksi {$kode} dibatalkan dan kuota menu dipulihkan.");
+    }
+
     /** Format INV-20261211-0001 (urut per hari). Dipanggil di dalam DB::transaction. */
     private function generateInvoiceCode(): string
     {
