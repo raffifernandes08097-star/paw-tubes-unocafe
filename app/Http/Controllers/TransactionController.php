@@ -16,6 +16,32 @@ use Illuminate\View\View;
 
 class TransactionController extends Controller
 {
+    /** Riwayat transaksi + search & filter. */
+    public function index(Request $request): View
+    {
+        $query = Transaction::with(['user', 'details.menu'])->latest('id');
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('invoice_code', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%");
+            });
+        }
+
+        if (in_array($request->input('payment_method'), Transaction::METHODS, true)) {
+            $query->where('payment_method', $request->input('payment_method'));
+        }
+
+        if (array_key_exists((string) $request->input('status'), Transaction::STATUS_ORDER)) {
+            $query->where('status', $request->input('status'));
+        }
+
+        $transactions = $query->paginate(10)->withQueryString();
+
+        return view('transactions.index', compact('transactions'));
+    }
+
     /** Layar kasir POS. */
     public function create(): View
     {
