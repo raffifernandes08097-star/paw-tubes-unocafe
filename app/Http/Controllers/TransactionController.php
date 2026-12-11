@@ -33,7 +33,7 @@ class TransactionController extends Controller
         return view('transactions.create', compact('categories', 'menus'));
     }
 
-    /** Simpan transaksi: validasi stok menu & pembayaran tunai, lalu simpan. */
+    /** Simpan transaksi: validasi -> hitung -> potong kuota (satu DB::transaction). */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -60,77 +60,96 @@ class TransactionController extends Controller
         ]);
 
         $user = $request->user();
-        $menus = Menu::whereIn('id', collect($validated['items'])->pluck('menu_id'))->get()->keyBy('id');
 
-        $errors = [];
-        $rows = [];
-        $total = 0;
+        $transaction = DB::transaction(function () use ($validated, $user) {
+            // Kunci baris menu supaya 2 kasir tidak menjual kuota yang sama bersamaan.
+            $menus = Menu::whereIn('id', collect($validated['items'])->pluck('menu_id'))
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-        foreach ($validated['items'] as $index => $item) {
-            $menu = $menus[$item['menu_id']];
-            $qty = (int) $item['quantity'];
-            $stock = $menu->is_available ? max(0, (int) $menu->daily_quota) : 0;
+            $errors = [];
+            $rows = [];
+            $total = 0;
 
-            if ($stock <= 0) {
-                $errors["items.{$index}.quantity"] = "Menu {$menu->name} sedang habis.";
-                continue;
+            foreach ($validated['items'] as $index => $item) {
+                $menu = $menus[$item['menu_id']];
+                $qty = (int) $item['quantity'];
+                $stock = $menu->is_available ? max(0, (int) $menu->daily_quota) : 0;
+
+                if ($stock <= 0) {
+                    $errors["items.{$index}.quantity"] = "Menu {$menu->name} sedang habis.";
+                    continue;
+                }
+
+                if ($qty > $stock) {
+                    $errors["items.{$index}.quantity"] = "Kuota {$menu->name} tidak mencukupi (sisa {$stock} porsi).";
+                    continue;
+                }
+
+                $unitPrice = (float) $menu->price;
+                $subtotal = $unitPrice * $qty;
+                $total += $subtotal;
+
+                $rows[] = compact('menu', 'qty', 'unitPrice', 'subtotal');
             }
 
-            if ($qty > $stock) {
-                $errors["items.{$index}.quantity"] = "Kuota {$menu->name} tidak mencukupi (sisa {$stock} porsi).";
-                continue;
+            if ($errors) {
+                throw ValidationException::withMessages($errors);
             }
 
-            $unitPrice = (float) $menu->price;
-            $subtotal = $unitPrice * $qty;
-            $total += $subtotal;
+            $paid = (float) $validated['paid_amount'];
 
-            $rows[] = compact('menu', 'qty', 'unitPrice', 'subtotal');
-        }
+            if ($validated['payment_method'] === 'cash') {
+                if ($paid < $total) {
+                    $kurang = number_format($total - $paid, 0, ',', '.');
+                    throw ValidationException::withMessages([
+                        'paid_amount' => "Uang tunai kurang Rp {$kurang} dari total tagihan.",
+                    ]);
+                }
+                $change = $paid - $total;
+            } else {
+                // QRIS / Transfer: dibayar pas sesuai total tagihan.
+                $paid = $total;
+                $change = 0;
+            }
 
-        if ($errors) {
-            throw ValidationException::withMessages($errors);
-        }
+            $transaction = Transaction::create([
+                'invoice_code' => $this->generateInvoiceCode(),
+                'branch_id' => $user->branch_id,
+                'user_id' => $user->id,
+                'customer_name' => $validated['customer_name'] ?? null,
+                'total_amount' => $total,
+                'paid_amount' => $paid,
+                'change_amount' => $change,
+                'payment_method' => $validated['payment_method'],
+                'status' => Transaction::STATUS_DIBUAT,
+            ]);
 
-        $paid = (float) $validated['paid_amount'];
+            foreach ($rows as $row) {
+                $transaction->details()->create([
+                    'menu_id' => $row['menu']->id,
+                    'quantity' => $row['qty'],
+                    'unit_price' => $row['unitPrice'],
+                    'subtotal' => $row['subtotal'],
+                ]);
 
-        if ($validated['payment_method'] === 'cash') {
-            if ($paid < $total) {
-                $kurang = number_format($total - $paid, 0, ',', '.');
-                throw ValidationException::withMessages([
-                    'paid_amount' => "Uang tunai kurang Rp {$kurang} dari total tagihan.",
+                $sisa = (int) $row['menu']->daily_quota - $row['qty'];
+                $row['menu']->update([
+                    'daily_quota' => $sisa,
+                    'is_available' => $sisa > 0,
                 ]);
             }
-            $change = $paid - $total;
-        } else {
-            // QRIS / Transfer: dibayar pas sesuai total tagihan.
-            $paid = $total;
-            $change = 0;
+
+            return $transaction;
+        });
+
+        $pesan = "Transaksi {$transaction->invoice_code} berhasil disimpan.";
+        if ($transaction->payment_method === 'cash') {
+            $pesan .= ' Kembalian: Rp ' . number_format((float) $transaction->change_amount, 0, ',', '.') . '.';
         }
 
-        $transaction = Transaction::create([
-            'invoice_code' => $this->generateInvoiceCode(),
-            'branch_id' => $user->branch_id,
-            'user_id' => $user->id,
-            'customer_name' => $validated['customer_name'] ?? null,
-            'total_amount' => $total,
-            'paid_amount' => $paid,
-            'change_amount' => $change,
-            'payment_method' => $validated['payment_method'],
-            'status' => Transaction::STATUS_DIBUAT,
-        ]);
-
-        foreach ($rows as $row) {
-            $transaction->details()->create([
-                'menu_id' => $row['menu']->id,
-                'quantity' => $row['qty'],
-                'unit_price' => $row['unitPrice'],
-                'subtotal' => $row['subtotal'],
-            ]);
-        }
-
-        return redirect()->route('transactions.show', $transaction)
-            ->with('success', "Transaksi {$transaction->invoice_code} berhasil disimpan.");
+        return redirect()->route('transactions.show', $transaction)->with('success', $pesan);
     }
 
     /** Format INV-20261211-0001 (urut per hari). Dipanggil di dalam DB::transaction. */
