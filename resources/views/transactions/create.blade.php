@@ -149,4 +149,151 @@
     </div>
 </div>
 
+@push('scripts')
+<script>
+const cart = {};
+let activeCategory = 'all';
+
+const EMPTY_CART_HTML = '<p id="cart-empty" class="py-10 text-center text-sm text-muted">Belum ada menu dipilih.<br>Klik kartu menu untuk menambahkan.</p>';
+
+function formatRupiah(num) {
+    return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+}
+
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function addToCart(btn) {
+    const id = btn.dataset.id;
+    const name = btn.dataset.name;
+    const price = parseFloat(btn.dataset.price);
+    const image = btn.dataset.image || '';
+
+    if (cart[id]) {
+        cart[id].quantity += 1;
+    } else {
+        cart[id] = { id, name, price, image, quantity: 1 };
+    }
+    renderCart();
+}
+
+function updateQty(id, delta) {
+    if (!cart[id]) return;
+    cart[id].quantity += delta;
+    if (cart[id].quantity <= 0) {
+        delete cart[id];
+    }
+    renderCart();
+}
+
+function renderCart() {
+    const container = document.getElementById('cart-items');
+    const hiddenContainer = document.getElementById('cart-hidden-inputs');
+    const submitBtn = document.getElementById('submit-order-btn');
+    const items = Object.values(cart);
+
+    hiddenContainer.innerHTML = '';
+    submitBtn.disabled = items.length === 0;
+
+    if (items.length === 0) {
+        container.innerHTML = EMPTY_CART_HTML;
+        recalculateTotals();
+        return;
+    }
+
+    let html = '';
+    items.forEach((item, index) => {
+        const lineTotal = item.price * item.quantity;
+        html += `
+            <div class="flex items-center gap-3">
+                <img src="${escapeHtml(item.image)}" alt="" class="h-14 w-14 shrink-0 rounded-xl bg-soft object-cover">
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-bold text-ink">${escapeHtml(item.name)}</p>
+                    <p class="mt-0.5 text-sm font-black text-brand-500">${formatRupiah(lineTotal)}</p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    <button type="button" onclick="updateQty('${item.id}', -1)" aria-label="Kurangi jumlah"
+                            class="flex h-6 w-6 items-center justify-center rounded-md bg-brand-500 text-white transition hover:bg-brand-600">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+                    </button>
+                    <span class="w-5 text-center text-sm font-bold text-ink">${item.quantity}</span>
+                    <button type="button" onclick="updateQty('${item.id}', 1)" aria-label="Tambah jumlah"
+                            class="flex h-6 w-6 items-center justify-center rounded-md bg-brand-500 text-white transition hover:bg-brand-600">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        hiddenContainer.innerHTML += `
+            <input type="hidden" name="items[${index}][menu_id]" value="${item.id}">
+            <input type="hidden" name="items[${index}][quantity]" value="${item.quantity}">
+        `;
+    });
+
+    container.innerHTML = html;
+    recalculateTotals(true);
+}
+
+function getCartTotal() {
+    return Object.values(cart).reduce((sum, item) => sum + (item.price * item.quantity), 0);
+}
+
+function setExactAmount() {
+    const total = getCartTotal();
+    document.getElementById('paid_amount').value = total;
+    recalculateTotals(false);
+}
+
+function handlePaymentMethodChange() {
+    const method = document.querySelector('input[name="payment_method"]:checked')?.value;
+    if (method === 'qris' || method === 'transfer') {
+        setExactAmount();
+    }
+}
+
+function recalculateTotals(autoSyncNonCash = false) {
+    const total = getCartTotal();
+    const method = document.querySelector('input[name="payment_method"]:checked')?.value;
+    const paidInput = document.getElementById('paid_amount');
+
+    if (autoSyncNonCash && (method === 'qris' || method === 'transfer')) {
+        paidInput.value = total;
+    }
+
+    const paid = parseFloat(paidInput.value) || 0;
+    const change = Math.max(0, paid - total);
+
+    document.getElementById('summary-subtotal').textContent = formatRupiah(total);
+    document.getElementById('summary-total').textContent = formatRupiah(total);
+    document.getElementById('summary-change').textContent = formatRupiah(change);
+}
+
+// Search & Category Filtering
+document.getElementById('pos-search').addEventListener('input', filterMenus);
+
+document.querySelectorAll('.pos-cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        activeCategory = btn.dataset.cat;
+        document.querySelectorAll('.pos-cat-btn').forEach(b => b.classList.remove('chip-active'));
+        btn.classList.add('chip-active');
+        filterMenus();
+    });
+});
+
+function filterMenus() {
+    const keyword = document.getElementById('pos-search').value.toLowerCase();
+    let visible = 0;
+    document.querySelectorAll('.pos-menu-card').forEach(card => {
+        const matchesCat = activeCategory === 'all' || card.dataset.category === activeCategory;
+        const matchesName = card.dataset.name.toLowerCase().includes(keyword);
+        const show = matchesCat && matchesName;
+        card.style.display = show ? 'flex' : 'none';
+        if (show) visible++;
+    });
+    document.getElementById('pos-empty-result').classList.toggle('hidden', visible > 0);
+}
+</script>
+@endpush
 @endsection
