@@ -293,6 +293,36 @@ class TransactionController extends Controller
             ->with('success', "Transaksi {$kode} dibatalkan dan kuota menu dipulihkan.");
     }
 
+    /** REST API: GET /api/transactions */
+    public function apiIndex(): JsonResponse
+    {
+        $data = Transaction::with(['user:id,name,email,role', 'details.menu'])->latest()->get();
+
+        return response()->json([
+            'status' => 'success',
+            'total' => $data->count(),
+            'data' => $data,
+        ], 200);
+    }
+
+    /** REST API: GET /api/transactions/{id} */
+    public function apiShow($id): JsonResponse
+    {
+        $item = Transaction::with(['user:id,name,email,role', 'details.menu'])->find($id);
+
+        if (! $item) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data transaksi tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $item,
+        ], 200);
+    }
+
     /** Format INV-20261211-0001 (urut per hari). Dipanggil di dalam DB::transaction. */
     private function generateInvoiceCode(): string
     {
