@@ -6,6 +6,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
 // ==================== SLOT ANGGOTA 1: RAFFI (AUTH & USERS) ====================
@@ -64,5 +65,8 @@ Route::middleware('auth')->group(function () {
 });
 
 // ==================== SLOT ANGGOTA 4: DIVIA (KASIR POS) =====================
+Route::middleware(['auth', 'role:owner,staff'])->group(function () {
+    Route::resource('transactions', TransactionController::class);
+});
 
 // ==================== SLOT ANGGOTA 5: DAVI (KEUANGAN & LAPORAN) =============

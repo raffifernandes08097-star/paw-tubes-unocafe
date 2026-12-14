@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Http\Request;
+use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\MenuController;
@@ -19,5 +20,7 @@ Route::get('/ingredients', [IngredientController::class, 'apiIndex']);
 Route::get('/ingredients/{id}', [IngredientController::class, 'apiShow']);
 
 // ==================== API SLOT ANGGOTA 4 (TRANSACTIONS) =============
+Route::get('/transactions', [TransactionController::class, 'apiIndex']);
+Route::get('/transactions/{id}', [TransactionController::class, 'apiShow']);
 
 // ==================== API SLOT ANGGOTA 5 (EXPENSES) =================
