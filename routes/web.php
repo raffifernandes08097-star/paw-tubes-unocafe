@@ -1,31 +1,6 @@
 <?php
 
 use App\Http\Controllers\AuthController;
-<<<<<<< HEAD
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\ExpenseController;
-use App\Http\Controllers\ReportController;
-use App\Http\Controllers\UserController;
-use Illuminate\Support\Facades\Route;
-
-// ==================== SLOT ANGGOTA 1: RAFFI (AUTH & USERS) ====================
-Route::get('/', function () {
-    if (auth()->check()) {
-        if (auth()->user()->role === 'owner') {
-            return Route::has('dashboard')
-                ? redirect()->route('dashboard')
-                : redirect()->route('users.index');
-        }
-
-        return Route::has('transactions.create')
-            ? redirect()->route('transactions.create')
-            : view('layouts.app');
-    }
-
-    return redirect()->route('login');
-});
-
-=======
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\IngredientController;
@@ -35,7 +10,6 @@ use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
 // ==================== SLOT ANGGOTA 1: RAFFI (AUTH & USERS) ====================
->>>>>>> origin/main
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.post');
