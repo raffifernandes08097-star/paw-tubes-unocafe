@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\Ingredient;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +85,45 @@ class ExpenseController extends Controller
         });
 
         return redirect()->route('expenses.index')->with('status', 'Pengeluaran berhasil dicatat.');
+    }
+
+    public function apiIndex(Request $request): JsonResponse
+    {
+        $expenses = $this->apiExpenses($request)
+            ->latest('expense_date')
+            ->latest('id')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'total' => $expenses->count(),
+            'data' => $expenses,
+        ]);
+    }
+
+    public function apiShow(Request $request, int $id): JsonResponse
+    {
+        $expense = $this->apiExpenses($request)->find($id);
+
+        if ($expense === null) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Pengeluaran tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $expense,
+        ]);
+    }
+
+    private function apiExpenses(Request $request): Builder
+    {
+        return Expense::query()
+            ->where('branch_id', $this->expenseUser($request)->branch_id)
+            ->select('id', 'ingredient_id', 'title', 'amount', 'restock_qty', 'expense_date', 'notes')
+            ->with('ingredient:id,name,unit');
     }
 
     private function expenseUser(Request $request): User
