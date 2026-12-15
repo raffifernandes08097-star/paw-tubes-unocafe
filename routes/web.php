@@ -8,6 +8,9 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\ReportController;
 
 // ==================== SLOT ANGGOTA 1: RAFFI (AUTH & USERS) ====================
 Route::middleware('guest')->group(function () {
