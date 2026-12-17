@@ -8,6 +8,9 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\ReportController;
 
 // ==================== SLOT ANGGOTA 1: RAFFI (AUTH & USERS) ====================
 Route::middleware('guest')->group(function () {
@@ -70,3 +73,13 @@ Route::middleware(['auth', 'role:owner,staff'])->group(function () {
 });
 
 // ==================== SLOT ANGGOTA 5: DAVI (KEUANGAN & LAPORAN) =============
+Route::middleware(['auth'])->group(function () {
+    Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+    Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+});
+
+Route::middleware(['auth', 'role:owner'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/reports/sales/csv', [ReportController::class, 'csv'])->name('reports.sales.csv');
+    Route::get('/reports/sales/pdf', [ReportController::class, 'pdf'])->name('reports.sales.pdf');
+});
