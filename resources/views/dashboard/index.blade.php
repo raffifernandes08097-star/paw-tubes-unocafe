@@ -1,13 +1,7 @@
-<!doctype html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Dashboard Owner · Uno Cafe</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="min-h-screen bg-stone-100 text-stone-900 antialiased">
-    <main class="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+@extends('layouts.app')
+
+@section('content')
+    <div class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
         <header class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <p class="text-sm font-medium text-stone-600">Uno Cafe</p>
@@ -18,7 +12,7 @@
             </a>
         </header>
 
-        <form method="GET" action="{{ route('dashboard.index') }}"
+        <form method="GET" action="{{ route('dashboard') }}"
             class="grid items-end gap-4 rounded-xl border border-stone-200 bg-white p-4 sm:grid-cols-2">
             <div>
                 <label for="from" class="block text-sm font-medium">Tanggal awal</label>
@@ -70,7 +64,7 @@
                         <li class="flex flex-wrap justify-between gap-2 py-3">
                             <span>{{ $ingredient->name }}</span>
                             <span class="text-sm font-medium text-amber-800">
-                                {{ $ingredient->current_stock }} {{ $ingredient->unit }}
+                                {{ $ingredient->stock }} {{ $ingredient->unit }}
                                 · batas {{ $ingredient->minimum_stock }} {{ $ingredient->unit }}
                             </span>
                         </li>
@@ -98,6 +92,5 @@
                 </ol>
             </section>
         </div>
-    </main>
-</body>
-</html>
+    </div>
+@endsection

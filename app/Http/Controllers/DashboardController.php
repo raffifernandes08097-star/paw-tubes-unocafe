@@ -47,10 +47,10 @@ class DashboardController extends Controller
             ->sum('amount'));
 
         $lowStock = DB::table('ingredients')
-            ->whereColumn('current_stock', '<=', 'minimum_stock')
-            ->orderBy('current_stock')
+            ->whereColumn('stock', '<=', 'minimum_stock')
+            ->orderBy('stock')
             ->orderBy('name')
-            ->get(['name', 'unit', 'current_stock', 'minimum_stock']);
+            ->get(['name', 'unit', 'stock', 'minimum_stock']);
 
         $topMenus = $sales
             ->join('transaction_details', 'transaction_details.transaction_id', '=', 'transactions.id')

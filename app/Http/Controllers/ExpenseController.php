@@ -69,7 +69,7 @@ class ExpenseController extends Controller
             if (isset($data['ingredient_id'])) {
                 $updated = Ingredient::query()
                     ->whereKey($data['ingredient_id'])
-                    ->increment('current_stock', $data['restock_qty']);
+                    ->increment('stock', $data['restock_qty']);
 
                 if ($updated === 0) {
                     throw ValidationException::withMessages([

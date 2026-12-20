@@ -69,7 +69,7 @@ class DatabaseSeeder extends Seeder
                 foreach ($ingredients as [$name, $unit, $stock, $minimum]) {
                     $this->seedRow('ingredients', ['name' => $name], [
                         'unit' => $unit,
-                        'current_stock' => $stock,
+                        'stock' => $stock,
                         'minimum_stock' => $minimum,
                     ]);
                 }
