@@ -72,7 +72,7 @@
             </table>
         </div>
         @if(method_exists($users, 'hasPages') && $users->hasPages())
-    <       div class="border-t border-line px-5 py-3">{{ $users->links() }}</div>
+            <div class="border-t border-line px-5 py-3">{{ $users->links() }}</div>
         @endif
     </div>
 </div>

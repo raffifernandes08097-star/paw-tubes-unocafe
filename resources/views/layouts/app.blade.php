@@ -206,13 +206,13 @@
 
         {{-- Flash Alerts --}}
         <div class="{{ $bare ? 'mx-auto w-full max-w-4xl px-4 pt-6' : '' }}">
-            @if(session('success'))
+            @if(session('success') || session('status'))
                 <div class="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-sm shadow-card print:hidden" role="status">
                     <div class="flex items-center gap-3">
                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
                         </span>
-                        <span class="font-bold text-ink">{{ session('success') }}</span>
+                        <span class="font-bold text-ink">{{ session('success') ?? session('status') }}</span>
                     </div>
                     <button type="button" onclick="this.parentElement.remove()" class="text-lg leading-none text-muted hover:text-ink" aria-label="Tutup">&times;</button>
                 </div>
