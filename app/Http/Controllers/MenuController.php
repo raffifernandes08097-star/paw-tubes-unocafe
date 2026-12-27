@@ -30,16 +30,17 @@ class MenuController extends Controller
             $query->where('name', 'like', "%{$search}%");
         }
 
-        if ($request->filled('category_id') || $request->filled('category')) {
-            $catId = $request->input('category_id') ?? $request->input('category');
-            $query->where('category_id', $catId);
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->input('category_id'));
         }
 
         if ($request->filled('status')) {
             if ($request->input('status') === 'available') {
-                $query->where('is_available', true);
+                $query->where('is_available', true)->where('daily_quota', '>', 0);
             } elseif ($request->input('status') === 'unavailable') {
-                $query->where('is_available', false);
+                $query->where(function ($q) {
+                    $q->where('is_available', false)->orWhere('daily_quota', '<=', 0);
+                });
             }
         }
 
@@ -47,6 +48,8 @@ class MenuController extends Controller
         match ($sort) {
             'price_asc' => $query->orderBy('price', 'asc'),
             'price_desc' => $query->orderBy('price', 'desc'),
+            'quota_asc' => $query->orderBy('daily_quota', 'asc'),
+            'quota_desc' => $query->orderBy('daily_quota', 'desc'),
             'name_asc' => $query->orderBy('name', 'asc'),
             default => $query->latest(),
         };
@@ -56,8 +59,10 @@ class MenuController extends Controller
 
         $stats = [
             'total' => Menu::count(),
-            'available' => Menu::where('is_available', true)->count(),
-            'unavailable' => Menu::where('is_available', false)->count(),
+            'available' => Menu::where('is_available', true)->where('daily_quota', '>', 0)->count(),
+            'unavailable' => Menu::where(function ($q) {
+                $q->where('is_available', false)->orWhere('daily_quota', '<=', 0);
+            })->count(),
         ];
 
         return view('menus.index', compact('menus', 'categories', 'stats'));
@@ -86,6 +91,7 @@ class MenuController extends Controller
                 : ['nullable', 'integer', 'min:1'],
             'name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0'],
+            'daily_quota' => ['required', 'integer', 'min:0'],
             'is_available' => ['nullable', 'boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
@@ -95,6 +101,9 @@ class MenuController extends Controller
             'price.required' => 'Harga jual wajib diisi.',
             'price.numeric' => 'Harga jual harus berupa angka.',
             'price.min' => 'Harga jual tidak boleh kurang dari 0.',
+            'daily_quota.required' => 'Kuota harian wajib diisi.',
+            'daily_quota.integer' => 'Kuota harian harus berupa bilangan bulat.',
+            'daily_quota.min' => 'Kuota harian tidak boleh kurang dari 0.',
             'image.image' => 'File yang diunggah harus berupa gambar.',
             'image.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
             'image.max' => 'Ukuran gambar maksimal 2 MB.',
@@ -104,12 +113,15 @@ class MenuController extends Controller
             ? $request->file('image')->store('menus', 'public')
             : null;
 
+        $dailyQuota = (int) $validated['daily_quota'];
+        $isAvailable = $request->boolean('is_available') && $dailyQuota > 0;
+
         Menu::create([
             'category_id' => $validated['category_id'] ?? null,
             'name' => $validated['name'],
             'price' => $validated['price'],
-            'daily_quota' => 0,
-            'is_available' => $request->boolean('is_available'),
+            'daily_quota' => $dailyQuota,
+            'is_available' => $isAvailable,
             'image' => $imagePath,
         ]);
 
@@ -141,12 +153,14 @@ class MenuController extends Controller
                 : ['nullable', 'integer', 'min:1'],
             'name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0'],
+            'daily_quota' => ['required', 'integer', 'min:0'],
             'is_available' => ['nullable', 'boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'category_id.required' => 'Kategori menu wajib dipilih.',
             'name.required' => 'Nama menu wajib diisi.',
             'price.required' => 'Harga jual wajib diisi.',
+            'daily_quota.required' => 'Kuota harian wajib diisi.',
         ]);
 
         $imagePath = $menu->image;
@@ -157,11 +171,15 @@ class MenuController extends Controller
             $imagePath = $request->file('image')->store('menus', 'public');
         }
 
+        $dailyQuota = (int) $validated['daily_quota'];
+        $isAvailable = $request->boolean('is_available') && $dailyQuota > 0;
+
         $menu->update([
             'category_id' => $validated['category_id'] ?? $menu->category_id,
             'name' => $validated['name'],
             'price' => $validated['price'],
-            'is_available' => $request->boolean('is_available'),
+            'daily_quota' => $dailyQuota,
+            'is_available' => $isAvailable,
             'image' => $imagePath,
         ]);
 
@@ -186,9 +204,41 @@ class MenuController extends Controller
             ->with('success', 'Menu "' . $menuName . '" berhasil dihapus.');
     }
 
-    public function toggleAvailability(Request $request, Menu $menu): RedirectResponse
+public function toggleAvailability(Request $request, Menu $menu): RedirectResponse
     {
+        $validated = $request->validate([
+            'daily_quota' => ['nullable', 'integer', 'min:0'],
+            'is_available' => ['nullable', 'boolean'],
+        ], [
+            'daily_quota.integer' => 'Kuota harian harus berupa bilangan bulat.',
+            'daily_quota.min' => 'Kuota harian tidak boleh kurang dari 0.',
+        ]);
+
+        if ($request->filled('daily_quota')) {
+            $newQuota = (int) $validated['daily_quota'];
+            $isAvailable = $request->has('is_available')
+                ? $request->boolean('is_available')
+                : ($newQuota > 0);
+
+            if ($newQuota === 0) {
+                $isAvailable = false;
+            }
+
+            $menu->update([
+                'daily_quota' => $newQuota,
+                'is_available' => $isAvailable,
+            ]);
+
+            return back()->with(
+                'success',
+                'Kuota harian "' . $menu->name . '" diperbarui menjadi ' . $newQuota . ' porsi (' . ($isAvailable ? 'Tersedia' : 'Habis') . ').'
+            );
+        }
+
         $nextStatus = ! $menu->is_available;
+        if ($nextStatus && $menu->daily_quota <= 0) {
+            return back()->with('error', 'Tidak dapat mengaktifkan menu "' . $menu->name . '" karena kuota harian masih 0 porsi. Silakan isi kuota harian terlebih dahulu.');
+        }
 
         $menu->update([
             'is_available' => $nextStatus,
@@ -200,7 +250,7 @@ class MenuController extends Controller
         );
     }
 
-    public function apiIndex(): JsonResponse
+public function apiIndex(): JsonResponse
     {
         $data = Schema::hasTable('categories')
             ? Menu::with('category')->latest()->get()

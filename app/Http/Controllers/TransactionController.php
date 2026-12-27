@@ -59,7 +59,7 @@ class TransactionController extends Controller
         return view('transactions.create', compact('categories', 'menus'));
     }
 
-    /** Simpan transaksi: validasi -> hitung (satu DB::transaction). */
+    /** Simpan transaksi: validasi -> hitung -> potong kuota (satu DB::transaction). */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -88,7 +88,9 @@ class TransactionController extends Controller
         $user = $request->user();
 
         $transaction = DB::transaction(function () use ($validated, $user) {
+            // Kunci baris menu supaya 2 kasir tidak menjual kuota yang sama bersamaan.
             $menus = Menu::whereIn('id', collect($validated['items'])->pluck('menu_id'))
+                ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
@@ -99,9 +101,15 @@ class TransactionController extends Controller
             foreach ($validated['items'] as $index => $item) {
                 $menu = $menus[$item['menu_id']];
                 $qty = (int) $item['quantity'];
+                $stock = $menu->is_available ? max(0, (int) $menu->daily_quota) : 0;
 
-                if (! $menu->is_available) {
+                if ($stock <= 0) {
                     $errors["items.{$index}.quantity"] = "Menu {$menu->name} sedang habis.";
+                    continue;
+                }
+
+                if ($qty > $stock) {
+                    $errors["items.{$index}.quantity"] = "Kuota {$menu->name} tidak mencukupi (sisa {$stock} porsi).";
                     continue;
                 }
 
@@ -150,6 +158,12 @@ class TransactionController extends Controller
                     'quantity' => $row['qty'],
                     'unit_price' => $row['unitPrice'],
                     'subtotal' => $row['subtotal'],
+                ]);
+
+                $sisa = (int) $row['menu']->daily_quota - $row['qty'];
+                $row['menu']->update([
+                    'daily_quota' => $sisa,
+                    'is_available' => $sisa > 0,
                 ]);
             }
 
@@ -243,7 +257,7 @@ class TransactionController extends Controller
             ->with('success', "Transaksi {$transaction->invoice_code} berhasil diperbarui.");
     }
 
-    /** Batalkan transaksi. */
+    /** Batalkan transaksi: kuota menu dipulihkan. */
     public function destroy(Transaction $transaction): RedirectResponse
     {
         if ($transaction->status === Transaction::STATUS_SELESAI) {
@@ -254,12 +268,29 @@ class TransactionController extends Controller
         $kode = $transaction->invoice_code;
 
         DB::transaction(function () use ($transaction) {
+            $details = $transaction->details()->get();
+
+            $menus = Menu::whereIn('id', $details->pluck('menu_id'))
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($details as $detail) {
+                if ($menu = $menus->get($detail->menu_id)) {
+                    $quota = max(0, (int) $menu->daily_quota) + $detail->quantity;
+                    $menu->update([
+                        'daily_quota' => $quota,
+                        'is_available' => $quota > 0,
+                    ]);
+                }
+            }
+
             $transaction->details()->delete();
             $transaction->delete();
         });
 
         return redirect()->route('transactions.index')
-            ->with('success', "Transaksi {$kode} berhasil dibatalkan.");
+            ->with('success', "Transaksi {$kode} dibatalkan dan kuota menu dipulihkan.");
     }
 
     /** REST API: GET /api/transactions */
