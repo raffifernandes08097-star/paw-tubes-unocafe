@@ -26,12 +26,12 @@ class CatalogController extends Controller
             $query->where('category_id', $request->integer('category'));
         }
 
-        // Fitur Pengurutan (Sorting) Harga & Ketersediaan Stok
+        // Fitur Pengurutan (Sorting) Harga & Ketersediaan
         $sort = $request->string('sort')->toString();
         match ($sort) {
             'price_asc' => $query->orderBy('price', 'asc'),
             'price_desc' => $query->orderBy('price', 'desc'),
-            'stock_desc' => $query->orderByDesc('is_available')->orderByDesc('daily_quota'),
+            'stock_desc' => $query->orderByDesc('is_available')->orderBy('name', 'asc'),
             default => $query->orderByDesc('is_available')->orderBy('name', 'asc'),
         };
 

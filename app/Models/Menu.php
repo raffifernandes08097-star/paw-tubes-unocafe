@@ -42,7 +42,7 @@ class Menu extends Model
 
     public function isInStock(): bool
     {
-        return $this->is_available && $this->daily_quota > 0;
+        return $this->is_available;
     }
 
     public function getFormattedPriceAttribute(): string
