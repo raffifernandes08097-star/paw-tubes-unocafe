@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class Menu extends Model
 {
@@ -19,11 +20,6 @@ class Menu extends Model
         'daily_quota',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -43,6 +39,17 @@ class Menu extends Model
     public function isInStock(): bool
     {
         return $this->is_available && $this->daily_quota > 0;
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        if (! $this->image) {
+            return null;
+        }
+
+        return Str::startsWith($this->image, ['http://', 'https://'])
+            ? $this->image
+            : asset('storage/' . $this->image);
     }
 
     public function getFormattedPriceAttribute(): string

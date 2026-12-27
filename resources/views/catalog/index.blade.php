@@ -11,7 +11,7 @@
             <h1 class="page-title">
                 @auth Halo, {{ auth()->user()->name }} @else Selamat datang di Uno Cafe @endauth
             </h1>
-            <p class="page-sub">Temukan kopi dan pastry favorit Anda. Status ketersediaan selalu diperbarui.</p>
+            <p class="page-sub">Temukan kopi dan pastry favorit Anda. Status ketersediaan serta kuota harian selalu diperbarui.</p>
         </div>
 
         <form method="GET" action="{{ route('catalog.index') }}" class="flex w-full items-center gap-3 lg:w-auto">
@@ -35,7 +35,7 @@
     <div class="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
         <a href="{{ route('catalog.index', array_filter(['search' => request('search')])) }}"
            class="chip {{ !request('category') ? 'chip-active' : '' }}">
-            Semua ({{ $menus->count() }})
+            Semua ({{ method_exists($menus, 'total') ? $menus->total() : $menus->count() }})
         </a>
 
         @foreach($categories as $category)
@@ -56,33 +56,55 @@
     @else
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             @foreach($menus as $menu)
+                @php
+                    $isInStock = method_exists($menu, 'isInStock')
+                        ? $menu->isInStock()
+                        : ($menu->is_available && (int) $menu->daily_quota > 0);
+                @endphp
+
                 <article class="card flex flex-col p-3">
                     <div class="relative aspect-[4/3] overflow-hidden rounded-xl bg-soft">
                         <img src="{{ $menu->image_url ?: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=600&q=80' }}"
                              alt="{{ $menu->name }}"
-                             class="h-full w-full object-cover {{ !$menu->is_available ? 'opacity-60 grayscale' : '' }}">
+                             class="h-full w-full object-cover {{ !$isInStock ? 'opacity-60 grayscale' : '' }}">
 
-                        @if($menu->is_available)
-                            <span class="badge badge-ok absolute right-2.5 top-2.5 bg-white/95 shadow-card">Tersedia</span>
+                        @if($isInStock)
+                            <span class="badge badge-ok absolute right-2.5 top-2.5 bg-white/95 shadow-card">
+                                Tersedia &middot; Sisa {{ (int) $menu->daily_quota }}
+                            </span>
                         @else
-                            <span class="badge badge-bad absolute right-2.5 top-2.5 bg-white/95 shadow-card">Habis</span>
+                            <span class="badge badge-bad absolute right-2.5 top-2.5 bg-white/95 shadow-card">
+                                Habis
+                            </span>
                         @endif
                     </div>
 
                     <div class="flex flex-1 flex-col px-2 pb-2 pt-4">
                         <p class="text-xs font-bold text-brand-600">{{ $menu->category->name ?? 'Menu' }}</p>
                         <h2 class="mt-1 text-lg font-bold leading-snug text-ink">{{ $menu->name }}</h2>
-                        @if($menu->description)
+
+                        @if(!empty($menu->description))
                             <p class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">{{ $menu->description }}</p>
                         @endif
 
-                        <p class="mt-auto pt-4 text-xl font-black text-brand-500">
-                            Rp {{ number_format($menu->price, 0, ',', '.') }}
-                        </p>
+                        <div class="mt-auto flex items-baseline justify-between gap-2 pt-4">
+                            <p class="text-xl font-black text-brand-500">
+                                Rp {{ number_format($menu->price, 0, ',', '.') }}
+                            </p>
+                            <span class="text-xs font-semibold text-muted">
+                                Kuota: {{ (int) $menu->daily_quota }} porsi
+                            </span>
+                        </div>
                     </div>
                 </article>
             @endforeach
         </div>
+
+        @if(method_exists($menus, 'hasPages') && $menus->hasPages())
+            <div class="pt-2">
+                {{ $menus->links() }}
+            </div>
+        @endif
     @endif
 </div>
 @endsection

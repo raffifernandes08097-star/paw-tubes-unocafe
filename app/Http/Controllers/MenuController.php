@@ -190,18 +190,26 @@ class MenuController extends Controller
 
     public function destroy(Menu $menu): RedirectResponse
     {
-        $this->authorizeOwner();
+    $this->authorizeOwner();
 
-        if ($menu->image && Storage::disk('public')->exists($menu->image)) {
-            Storage::disk('public')->delete($menu->image);
-        }
-
-        $menuName = $menu->name;
-        $menu->delete();
-
+    if (\App\Models\TransactionDetail::where('menu_id', $menu->id)->exists()) {
         return redirect()
             ->route('menus.index')
-            ->with('success', 'Menu "' . $menuName . '" berhasil dihapus.');
+            ->with('error', 'Menu "' . $menu->name . '" sudah punya riwayat transaksi. Nonaktifkan saja.');
+    }
+
+    $menuName = $menu->name;
+    $imagePath = $menu->image;
+
+    $menu->delete();
+
+    if ($imagePath && Storage::disk('public')->exists($imagePath)) {
+        Storage::disk('public')->delete($imagePath);
+    }
+
+    return redirect()
+        ->route('menus.index')
+        ->with('success', 'Menu "' . $menuName . '" berhasil dihapus.');
     }
 
 public function toggleAvailability(Request $request, Menu $menu): RedirectResponse

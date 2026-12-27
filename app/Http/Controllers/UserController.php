@@ -100,7 +100,12 @@ class UserController extends Controller
     {
         if (auth()->id() === $user->id) {
             return back()->with('error', 'Anda tidak dapat menghapus akun yang sedang digunakan login.');
-        }
+    }
+
+        if (\App\Models\Transaction::where('user_id', $user->id)->exists()
+            || \App\Models\Expense::where('user_id', $user->id)->exists()) {
+            return back()->with('error', 'Akun "' . $user->name . '" tidak bisa dihapus karena punya riwayat transaksi atau pengeluaran.');
+    }
 
         $user->delete();
 

@@ -10,7 +10,7 @@
         <p class="page-sub">Tambahkan item minuman atau makanan baru ke katalog</p>
     </div>
 
-    <form method="POST" action="{{ route('menus.store') }}" class="card space-y-5 p-6 sm:p-8">
+    <form method="POST" action="{{ route('menus.store') }}" enctype="multipart/form-data" class="card space-y-5 p-6 sm:p-8">
         @csrf
         <div>
             <label class="field-label">Kategori Menu</label>
@@ -31,26 +31,33 @@
             @error('name') <p class="field-error">{{ $message }}</p> @enderror
         </div>
 
-        <div>
-            <label class="field-label">Harga Jual (Rp)</label>
-            <input type="number" name="price" value="{{ old('price') }}" required min="0" step="500" placeholder="32000" class="field">
-            @error('price') <p class="field-error">{{ $message }}</p> @enderror
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <label class="field-label">Harga Jual (Rp)</label>
+                <input type="number" name="price" value="{{ old('price') }}" required min="0" step="500" placeholder="32000" class="field">
+                @error('price') <p class="field-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label class="field-label">Kuota Harian (Porsi)</label>
+                <input type="number" name="daily_quota" value="{{ old('daily_quota', 20) }}" required min="0" step="1" placeholder="20" class="field">
+                <p class="mt-1 text-xs text-muted">Jika kuota diisi 0, status otomatis Habis.</p>
+                @error('daily_quota') <p class="field-error">{{ $message }}</p> @enderror
+            </div>
         </div>
 
         <div>
-            <label class="field-label">URL Gambar Produk (Opsional)</label>
-            <input type="url" name="image_url" value="{{ old('image_url') }}" placeholder="https://..." class="field">
-            @error('image_url') <p class="field-error">{{ $message }}</p> @enderror
+            <label class="field-label">Foto Menu (Opsional)</label>
+            <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp" class="field">
+            <p class="mt-1 text-xs text-muted">Format JPG, JPEG, PNG, atau WEBP (maks. 2 MB).</p>
+            @error('image') <p class="field-error">{{ $message }}</p> @enderror
         </div>
 
-        <div>
-            <label class="field-label">Deskripsi Singkat</label>
-            <textarea name="description" rows="2" class="field">{{ old('description') }}</textarea>
-            @error('description') <p class="field-error">{{ $message }}</p> @enderror
-        </div>
-
+        <input type="hidden" name="is_available" value="0">
         <label class="inline-flex cursor-pointer items-center gap-2.5 text-sm font-bold text-ink">
-            <input type="checkbox" name="is_available" value="1" checked class="h-4 w-4 rounded border-line accent-brand-500">
+            <input type="checkbox" name="is_available" value="1"
+                   {{ old('is_available', '1') == '1' ? 'checked' : '' }}
+                   class="h-4 w-4 rounded border-line accent-brand-500">
             <span>Menu langsung tersedia untuk dijual</span>
         </label>
 
