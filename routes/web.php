@@ -73,9 +73,8 @@ Route::middleware(['auth', 'role:owner,staff'])->group(function () {
 });
 
 // ==================== SLOT ANGGOTA 5: DAVI (KEUANGAN & LAPORAN) =============
-Route::middleware(['auth'])->group(function () {
-    Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
-    Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+Route::middleware(['auth', 'role:owner,staff'])->group(function () {
+    Route::resource('expenses', ExpenseController::class)->except(['create', 'show']);
 });
 
 Route::middleware(['auth', 'role:owner'])->group(function () {
