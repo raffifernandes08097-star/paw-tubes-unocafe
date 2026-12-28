@@ -154,6 +154,7 @@
                         <th>Pengeluaran</th>
                         <th>Restock Bahan Baku</th>
                         <th class="text-right">Nominal</th>
+                        <th class="text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -183,10 +184,19 @@
                             <td class="whitespace-nowrap text-right font-black text-rose-600 tabular-nums">
                                 {{ $formatAmount($expense->amount) }}
                             </td>
+                            <td class="whitespace-nowrap text-right">
+                                <a href="{{ route('expenses.edit', $expense) }}" class="btn btn-ghost">Edit</a>
+                                <form method="POST" action="{{ route('expenses.destroy', $expense) }}" class="inline"
+                                      onsubmit="return confirm('Hapus pengeluaran ini? Stok restock ikut dikurangi.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-ghost text-rose-600">Hapus</button>
+                                </form>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="py-12 text-center text-sm text-muted">
+                            <td colspan="5" class="py-12 text-center text-sm text-muted">
                                 Belum ada catatan pengeluaran untuk cabang ini.
                             </td>
                         </tr>
