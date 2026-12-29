@@ -11,7 +11,9 @@
             <h1 class="page-title">
                 @auth Halo, {{ auth()->user()->name }} @else Selamat datang di Uno Cafe @endauth
             </h1>
-            <p class="page-sub">Temukan kopi dan pastry favorit Anda. Status ketersediaan serta kuota harian selalu diperbarui.</p>
+            <p class="page-sub">
+                Temukan kopi dan pastry favorit Anda. Status ketersediaan{{ $canSeeQuota ? ' serta kuota harian' : '' }} selalu diperbarui.
+            </p>
         </div>
 
         <form method="GET" action="{{ route('catalog.index') }}" class="flex w-full items-center gap-3 lg:w-auto">
@@ -70,7 +72,7 @@
 
                         @if($isInStock)
                             <span class="badge badge-ok absolute right-2.5 top-2.5 bg-white/95 shadow-card">
-                                Tersedia &middot; Sisa {{ (int) $menu->daily_quota }}
+                                Tersedia @if($canSeeQuota) &middot; Sisa {{ (int) $menu->daily_quota }} @endif
                             </span>
                         @else
                             <span class="badge badge-bad absolute right-2.5 top-2.5 bg-white/95 shadow-card">
@@ -91,9 +93,11 @@
                             <p class="text-xl font-black text-brand-500">
                                 Rp {{ number_format($menu->price, 0, ',', '.') }}
                             </p>
-                            <span class="text-xs font-semibold text-muted">
-                                Kuota: {{ (int) $menu->daily_quota }} porsi
-                            </span>
+                            @if($canSeeQuota)
+    <span class="text-xs font-semibold text-muted">
+        Kuota: {{ (int) $menu->daily_quota }} porsi
+    </span>
+@endif
                         </div>
                     </div>
                 </article>

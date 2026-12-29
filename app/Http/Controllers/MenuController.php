@@ -258,35 +258,48 @@ public function toggleAvailability(Request $request, Menu $menu): RedirectRespon
         );
     }
 
+private function canSeeQuota(): bool
+{
+    return auth()->check() && in_array(auth()->user()->role, ['owner', 'staff'], true);
+}
+
 public function apiIndex(): JsonResponse
-    {
-        $data = Schema::hasTable('categories')
-            ? Menu::with('category')->latest()->get()
-            : Menu::latest()->get();
+{
+    $data = Schema::hasTable('categories')
+        ? Menu::with('category')->latest()->get()
+        : Menu::latest()->get();
 
-        return response()->json([
-            'status' => 'success',
-            'total' => $data->count(),
-            'data' => $data,
-        ], 200);
+    if (! $this->canSeeQuota()) {
+        $data->makeHidden('daily_quota');
     }
 
-    public function apiShow($id): JsonResponse
-    {
-        $item = Schema::hasTable('categories')
-            ? Menu::with('category')->find($id)
-            : Menu::find($id);
+    return response()->json([
+        'status' => 'success',
+        'total' => $data->count(),
+        'data' => $data,
+    ], 200);
+}
 
-        if (! $item) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Data menu tidak ditemukan.',
-            ], 404);
-        }
+public function apiShow($id): JsonResponse
+{
+    $item = Schema::hasTable('categories')
+        ? Menu::with('category')->find($id)
+        : Menu::find($id);
 
+    if (! $item) {
         return response()->json([
-            'status' => 'success',
-            'data' => $item,
-        ], 200);
+            'status' => 'error',
+            'message' => 'Data menu tidak ditemukan.',
+        ], 404);
     }
+
+    if (! $this->canSeeQuota()) {
+        $item->makeHidden('daily_quota');
+    }
+
+    return response()->json([
+        'status' => 'success',
+        'data' => $item,
+    ], 200);
+}
 }

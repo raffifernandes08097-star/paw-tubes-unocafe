@@ -19,9 +19,11 @@ Route::get('/categories', [CategoryController::class, 'apiIndex']);
 Route::get('/categories/{id}', [CategoryController::class, 'apiShow']);
 
 // ==================== API SLOT ANGGOTA 3 (MENUS & INGREDIENTS) ======
-Route::get('/menus', [MenuController::class, 'apiIndex']);
-Route::get('/menus/{id}', [MenuController::class, 'apiShow']);
-
+// ==================== API SLOT ANGGOTA 3 (MENUS & INGREDIENTS) ======
+Route::middleware('web')->group(function () {
+    Route::get('/menus', [MenuController::class, 'apiIndex']);
+    Route::get('/menus/{id}', [MenuController::class, 'apiShow']);
+});
 Route::middleware(['web', 'auth', 'role:owner,staff'])->group(function () {
     Route::get('/ingredients', [IngredientController::class, 'apiIndex']);
     Route::get('/ingredients/{id}', [IngredientController::class, 'apiShow']);
