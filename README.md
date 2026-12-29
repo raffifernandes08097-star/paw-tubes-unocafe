@@ -12,7 +12,7 @@ Aplikasi web **Point of Sale (POS)** dan manajemen operasional kafe berbasis **L
 
 * **Tahun Berdiri:** 2021
 
-* **Narasumber / Pemilik:** Bapak Prasetyo Kurnia Wibowo
+* **Narasumber / Pegawai:** Bapak Prasetyo Kurnia Wibowo
 
 ## Tim Pengembang & Pembagian Modul
 
